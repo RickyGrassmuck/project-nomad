@@ -41,8 +41,9 @@ export type DownloadJobWithProgress = {
   progress: number
   filepath: string
   filetype: string
-  status?: 'active' | 'failed'
+  status?: 'active' | 'failed' | 'cancelled'
   failedReason?: string
+  canRestart?: boolean
 }
 
 // Wikipedia selector types

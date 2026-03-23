@@ -1,5 +1,6 @@
 import { Job } from 'bullmq'
 import { QueueService } from '#services/queue_service'
+import { RedisService } from '#services/redis_service'
 import { createHash } from 'crypto'
 import logger from '@adonisjs/core/services/logger'
 import { OllamaService } from '#services/ollama_service'
@@ -27,49 +28,64 @@ export class DownloadModelJob {
     logger.info(`[DownloadModelJob] Attempting to download model: ${modelName}`)
 
     const ollamaService = new OllamaService()
+    const redisService = new RedisService()
 
-    // Even if no models are installed, this should return an empty array if ready
-    const existingModels = await ollamaService.getModels()
-    if (!existingModels) {
-      logger.warn(
-        `[DownloadModelJob] Ollama service not ready yet for model ${modelName}. Will retry...`
-      )
-      throw new Error('Ollama service not ready yet')
-    }
-
-    logger.info(
-      `[DownloadModelJob] Ollama service is ready. Initiating download for ${modelName}`
-    )
-
-    // Services are ready, initiate the download with progress tracking
-    const result = await ollamaService.downloadModel(modelName, (progressPercent) => {
-      if (progressPercent) {
-        job.updateProgress(Math.floor(progressPercent))
-        logger.info(
-          `[DownloadModelJob] Model ${modelName}: ${progressPercent}%`
+    try {
+      // Even if no models are installed, this should return an empty array if ready
+      const existingModels = await ollamaService.getModels()
+      if (!existingModels) {
+        logger.warn(
+          `[DownloadModelJob] Ollama service not ready yet for model ${modelName}. Will retry...`
         )
+        throw new Error('Ollama service not ready yet')
       }
 
-      // Store detailed progress in job data for clients to query
-      job.updateData({
-        ...job.data,
-        status: 'downloading',
-        progress: progressPercent,
-        progress_timestamp: new Date().toISOString(),
-      })
-    })
-
-    if (!result.success) {
-      logger.error(
-        `[DownloadModelJob] Failed to initiate download for model ${modelName}: ${result.message}`
+      logger.info(
+        `[DownloadModelJob] Ollama service is ready. Initiating download for ${modelName}`
       )
-      throw new Error(`Failed to initiate download for model: ${result.message}`)
-    }
 
-    logger.info(`[DownloadModelJob] Successfully completed download for model ${modelName}`)
-    return {
-      modelName,
-      message: result.message,
+      // Services are ready, initiate the download with progress tracking
+      const result = await ollamaService.downloadModel(modelName, async (progressPercent) => {
+        if (progressPercent) {
+          job.updateProgress(Math.floor(progressPercent))
+          logger.info(`[DownloadModelJob] Model ${modelName}: ${progressPercent}%`)
+        }
+
+        // Store detailed progress in job data for clients to query
+        job.updateData({
+          ...job.data,
+          status: 'downloading',
+          progress: progressPercent,
+          progress_timestamp: new Date().toISOString(),
+        })
+
+        // Check for cancellation
+        const cancelled = await redisService.checkCancelFlag(job.id!)
+        if (cancelled) {
+          await redisService.clearCancelFlag(job.id!)
+          throw new Error('Cancelled by user')
+        }
+      })
+
+      if (!result.success) {
+        logger.error(
+          `[DownloadModelJob] Failed to initiate download for model ${modelName}: ${result.message}`
+        )
+        throw new Error(`Failed to initiate download for model: ${result.message}`)
+      }
+
+      logger.info(`[DownloadModelJob] Successfully completed download for model ${modelName}`)
+      return {
+        modelName,
+        message: result.message,
+      }
+    } catch (error: any) {
+      if (error.message === 'Cancelled by user') {
+        throw error
+      }
+      throw error
+    } finally {
+      await redisService.close()
     }
   }
 

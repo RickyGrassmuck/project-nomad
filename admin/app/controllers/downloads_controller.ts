@@ -1,6 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { DownloadService } from '#services/download_service'
-import { downloadJobsByFiletypeSchema } from '#validators/download'
+import { downloadJobsByFiletypeSchema, jobIdsSchema } from '#validators/download'
 import { inject } from '@adonisjs/core'
 
 @inject()
@@ -19,5 +19,15 @@ export default class DownloadsController {
   async removeJob({ params }: HttpContext) {
     await this.downloadService.removeFailedJob(params.jobId)
     return { success: true }
+  }
+
+  async stopJobs({ request }: HttpContext) {
+    const { jobIds } = await request.validateUsing(jobIdsSchema)
+    return this.downloadService.stopJobs(jobIds)
+  }
+
+  async restartJobs({ request }: HttpContext) {
+    const { jobIds } = await request.validateUsing(jobIdsSchema)
+    return this.downloadService.restartJobs(jobIds)
   }
 }
