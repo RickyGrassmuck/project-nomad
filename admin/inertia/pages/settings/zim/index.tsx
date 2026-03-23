@@ -8,6 +8,7 @@ import { useModals } from '~/context/ModalContext'
 import StyledModal from '~/components/StyledModal'
 import useServiceInstalledStatus from '~/hooks/useServiceInstalledStatus'
 import Alert from '~/components/Alert'
+import DownloadManager from '~/components/DownloadManager'
 import { ZimFileWithMetadata } from '../../../../types/zim'
 import { SERVICE_NAMES } from '../../../../constants/service_names'
 
@@ -48,7 +49,8 @@ export default function ZimPage() {
   }
 
   const deleteFileMutation = useMutation({
-    mutationFn: async (file: ZimFileWithMetadata) => api.deleteZimFile(file.name.replace('.zim', '')),
+    mutationFn: async (file: ZimFileWithMetadata) =>
+      api.deleteZimFile(file.name.replace('.zim', '')),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['zim-files'] })
     },
@@ -62,19 +64,18 @@ export default function ZimPage() {
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
               <h1 className="text-4xl font-semibold mb-2">Content Manager</h1>
-              <p className="text-text-muted">
-                Manage your stored content files.
-              </p>
+              <p className="text-text-muted">Manage your stored content files.</p>
             </div>
           </div>
           {!isInstalled && (
             <Alert
               title="The Kiwix application is not installed. Please install it to view downloaded ZIM files"
               type="warning"
-              variant='solid'
+              variant="solid"
               className="!mt-6"
             />
           )}
+          <DownloadManager />
           <StyledTable<ZimFileWithMetadata & { actions?: any }>
             className="font-semibold mt-4"
             rowLines={true}
@@ -85,9 +86,7 @@ export default function ZimPage() {
                 accessor: 'title',
                 title: 'Title',
                 render: (record) => (
-                  <span className="font-medium">
-                    {record.title || record.name}
-                  </span>
+                  <span className="font-medium">{record.title || record.name}</span>
                 ),
               },
               {

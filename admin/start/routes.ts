@@ -92,6 +92,8 @@ router
   .group(() => {
     router.get('/jobs', [DownloadsController, 'index'])
     router.get('/jobs/:filetype', [DownloadsController, 'filetype'])
+    router.post('/jobs/stop', [DownloadsController, 'stopJobs'])
+    router.post('/jobs/restart', [DownloadsController, 'restartJobs'])
     router.delete('/jobs/:jobId', [DownloadsController, 'removeJob'])
   })
   .prefix('/api/downloads')

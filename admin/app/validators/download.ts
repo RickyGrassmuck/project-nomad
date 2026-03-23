@@ -13,3 +13,9 @@ export const modelNameSchema = vine.compile(
     model: vine.string(),
   })
 )
+
+export const jobIdsSchema = vine.compile(
+  vine.object({
+    jobIds: vine.array(vine.string()).minLength(1),
+  })
+)
